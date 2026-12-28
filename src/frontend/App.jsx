@@ -1,15 +1,22 @@
 // App mengatur state bersama dan menentukan halaman yang sedang ditampilkan.
 // App adalah komponen utama yang menghubungkan navigasi dan halaman.
 // Halaman laporan disimpan di localStorage supaya tetap ada setelah browser dimuat ulang.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Navbar from './components/NavBar';
 import Footer from './components/Footer';
 import Dashboard from './pages/Dashboard';
 import Fasilitas from './pages/Fasilitas';
 import Pemantauan from './pages/pemantauan';
 import Laporan from './pages/Laporan';
-import { fasilitas, laporanAwal } from './data/data';
+import { fasilitas, laporanAwal } from '../shared/data';
 import { urutkanLaporanTerbaru } from './utils/tanggalLaporan';
+import {
+  ambilLaporanApi,
+  hapusLaporanApi,
+  simpanSemuaLaporanApi,
+  tambahLaporanApi,
+  ubahStatusLaporanApi,
+} from './services/laporanApi';
 
 const kunciLaporan = 'nucleo-laporan';
 const kunciLaporanFasilitas = 'nucleo-laporan-fasilitas';
@@ -26,17 +33,58 @@ function bacaArrayLocalStorage(kunci) {
 }
 
 // Ambil laporan dari browser. Kalau belum ada, gunakan data awal.
-function ambilLaporan() {
-  const laporanUtama = bacaArrayLocalStorage(kunciLaporan) ?? laporanAwal;
+function ambilLaporanTersimpan() {
+  const laporanUtama = bacaArrayLocalStorage(kunciLaporan);
   const laporanFasilitasTersimpan = bacaArrayLocalStorage(kunciLaporanFasilitas) ?? [];
-  const semuaLaporan = new Map(laporanUtama.map((item) => [item.id, item]));
+  if (!laporanUtama && laporanFasilitasTersimpan.length === 0) return null;
+
+  const semuaLaporan = new Map((laporanUtama ?? []).map((item) => [item.id, item]));
   laporanFasilitasTersimpan.forEach((item) => semuaLaporan.set(item.id, item));
   return [...semuaLaporan.values()];
+}
+
+function gabungkanLaporan(laporanApi, laporanLokal) {
+  const semuaLaporan = new Map(laporanApi.map((item) => [item.id, item]));
+  laporanLokal.forEach((item) => semuaLaporan.set(item.id, item));
+  return [...semuaLaporan.values()];
+}
+
+function ambilLaporan() {
+  return ambilLaporanTersimpan() ?? laporanAwal;
+}
+
+function simpanLaporanLokal(laporanBaru) {
+  localStorage.setItem(kunciLaporan, JSON.stringify(laporanBaru));
+  localStorage.setItem(kunciLaporanFasilitas, JSON.stringify(
+    laporanBaru.filter((item) => item.jenisLaporan === 'Fasilitas' || item.detailFasilitas),
+  ));
 }
 
 export default function App() {
   const [halaman, setHalaman] = useState('Dashboard');
   const [laporan, setLaporan] = useState(ambilLaporan);
+  const laporanRef = useRef(laporan);
+  const [statusApi, setStatusApi] = useState({ loading: true, error: '' });
+
+  async function muatLaporan() {
+    setStatusApi({ loading: true, error: '' });
+    try {
+      const dariApi = await ambilLaporanApi();
+      const tersimpan = ambilLaporanTersimpan();
+      const hasil = tersimpan ? gabungkanLaporan(dariApi, tersimpan) : dariApi;
+      laporanRef.current = hasil;
+      setLaporan(hasil);
+      simpanLaporanLokal(hasil);
+      if (tersimpan) await simpanSemuaLaporanApi(hasil);
+      setStatusApi({ loading: false, error: '' });
+    } catch (error) {
+      setStatusApi({ loading: false, error: error.message });
+    }
+  }
+
+  useEffect(() => {
+    muatLaporan();
+  }, []);
 
   const definisiVariabel = {
     pm25: { jenis: 'Udara', parameter: 'PM2.5' },
@@ -93,13 +141,30 @@ export default function App() {
   });
   const fasilitasDitinjau = fasilitasTerbaru.filter((item) => item.laporanDitinjau);
 
-  // Simpan laporan baru ke state dan localStorage.
-  function simpanLaporan(laporanBaru) {
+  function perbaruiLaporan(laporanBaru) {
+    laporanRef.current = laporanBaru;
     setLaporan(laporanBaru);
-    localStorage.setItem(kunciLaporan, JSON.stringify(laporanBaru));
-    localStorage.setItem(kunciLaporanFasilitas, JSON.stringify(
-      laporanBaru.filter((item) => item.jenisLaporan === 'Fasilitas' || item.detailFasilitas),
-    ));
+    simpanLaporanLokal(laporanBaru);
+  }
+
+  async function simpanSemuaLaporan(laporanBaru) {
+    const hasil = await simpanSemuaLaporanApi(laporanBaru);
+    perbaruiLaporan(hasil);
+  }
+
+  async function tambahLaporan(laporanBaru) {
+    const tersimpan = await tambahLaporanApi(laporanBaru);
+    perbaruiLaporan([...laporanRef.current, tersimpan]);
+  }
+
+  async function ubahStatusLaporan(id, status) {
+    const diperbarui = await ubahStatusLaporanApi(id, status);
+    perbaruiLaporan(laporanRef.current.map((item) => item.id === id ? diperbarui : item));
+  }
+
+  async function hapusLaporan(id) {
+    await hapusLaporanApi(id);
+    perbaruiLaporan(laporanRef.current.filter((item) => item.id !== id));
   }
 
   // Tampilkan halaman sesuai menu yang dipilih.
@@ -109,11 +174,20 @@ export default function App() {
     }
 
     if (halaman === 'Pemantauan Lingkungan') {
-      return <Pemantauan pemantauan={dataPemantauan} />;
+      return <Pemantauan pemantauan={dataPemantauan} laporan={laporan} />;
     }
 
     if (halaman === 'Laporan Pemantauan') {
-      return <Laporan laporan={laporan} setLaporan={simpanLaporan} fasilitas={fasilitas} />;
+      return (
+        <Laporan
+          laporan={laporan}
+          setLaporan={simpanSemuaLaporan}
+          tambahLaporanApi={tambahLaporan}
+          ubahStatusApi={ubahStatusLaporan}
+          hapusLaporanApi={hapusLaporan}
+          fasilitas={fasilitas}
+        />
+      );
     }
 
     return (
@@ -131,6 +205,19 @@ export default function App() {
       <Navbar halaman={halaman} pindahHalaman={setHalaman} />
 
       <main className="mx-auto flex max-w-7xl flex-col gap-10 px-5 py-8 md:py-10">
+        {statusApi.loading && (
+          <p className="rounded border border-sky-200 bg-sky-50 p-4 text-sky-900" role="status">
+            Memuat laporan dari API mock...
+          </p>
+        )}
+        {statusApi.error && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-red-200 bg-red-50 p-4 text-red-900" role="alert">
+            <p>Gagal memuat atau menyinkronkan laporan: {statusApi.error}</p>
+            <button className="rounded border border-red-300 px-3 py-2 font-semibold" onClick={muatLaporan} type="button">
+              Coba lagi
+            </button>
+          </div>
+        )}
         {tampilkanHalaman()}
 
         <p className="rounded border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-900">

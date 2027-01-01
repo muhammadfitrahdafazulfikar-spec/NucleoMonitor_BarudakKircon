@@ -3,6 +3,7 @@ import { fasilitas as fasilitasAwal } from '../../../shared/data'
 import { PrismaService } from '../database/prisma.service'
 import { FasilitasModel } from '../models/fasilitas.model'
 import { LaporanService } from '../laporan/laporan.service'
+import { urutkanLaporanTerbaru } from '../utils/tanggal-laporan'
 
 @Injectable()
 export class FasilitasService implements OnModuleInit {
@@ -19,9 +20,10 @@ export class FasilitasService implements OnModuleInit {
 
   async findAll(): Promise<FasilitasModel[]> {
     const fasilitasDasar = await this.prisma.fasilitas.findMany({ orderBy: { id: 'asc' } })
-    const laporanTerbaru = (await this.laporanService.getSemua())
-      .filter((item) => item.status === 'Ditinjau' && item.detailFasilitas)
-      .sort((a, b) => (b.tanggalISO ?? b.tanggal ?? '').localeCompare(a.tanggalISO ?? a.tanggal ?? ''))
+    const laporanTerbaru = urutkanLaporanTerbaru(
+      (await this.laporanService.getSemua())
+        .filter((item) => item.status === 'Ditinjau' && item.detailFasilitas),
+    )
 
     return fasilitasDasar.map((fasilitas) => {
       const laporan = laporanTerbaru.find((item) => item.detailFasilitas?.fasilitasId === fasilitas.id)

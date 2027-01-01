@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { LaporanService } from '../laporan/laporan.service'
 import { PemantauanModel } from '../models/pemantauan.model'
+import { urutkanLaporanTerbaru } from '../utils/tanggal-laporan'
 
 const DEFINISI: Record<string, { jenis: PemantauanModel['jenis']; parameter: string }> = {
   pm25: { jenis: 'Udara', parameter: 'PM2.5' },
@@ -19,9 +20,9 @@ export class PemantauanService {
 
   async findAll(): Promise<PemantauanModel[]> {
     const terbaru = new Map<string, PemantauanModel>()
-    const laporanDitinjau = (await this.laporanService.getSemua())
-      .filter((item) => item.status === 'Ditinjau')
-      .sort((a, b) => (b.tanggalISO ?? b.tanggal ?? '').localeCompare(a.tanggalISO ?? a.tanggal ?? ''))
+    const laporanDitinjau = urutkanLaporanTerbaru(
+      (await this.laporanService.getSemua()).filter((item) => item.status === 'Ditinjau'),
+    )
 
     for (const laporan of laporanDitinjau) {
       const kunci = KUNCI_KATEGORI[laporan.kategori]

@@ -8,7 +8,7 @@ import { kelasStatusFasilitas } from '../utils/statusFasilitas';
 
 const gayaInput = 'mt-2 block w-full rounded border border-slate-300 px-3 py-3 outline-none focus:border-sky-600';
 
-export default function Laporan({ laporan, setLaporan, fasilitas = [] }) {
+export default function Laporan({ laporan, setLaporan, tambahLaporanApi, ubahStatusApi, hapusLaporanApi, fasilitas = [] }) {
   const [formTerbuka, setFormTerbuka] = useState(false);
   const [jenisForm, setJenisForm] = useState('Lingkungan');
   const [kategoriLingkungan, setKategoriLingkungan] = useState('Kualitas Udara');
@@ -19,27 +19,44 @@ export default function Laporan({ laporan, setLaporan, fasilitas = [] }) {
   const [filterStatusFasilitas, setFilterStatusFasilitas] = useState('Semua');
   const sudahDitinjau = laporan.filter((item) => item.status === 'Ditinjau').length;
 
-  function ubahStatusTinjauan(id, status) {
-    setLaporan(laporan.map((item) => item.id === id ? { ...item, status } : item));
+  async function ubahStatusTinjauan(id, status) {
+    try {
+      await ubahStatusApi(id, status);
+      setPesan(`Status laporan ${id} berhasil diperbarui.`);
+    } catch (error) {
+      setPesan(`Gagal memperbarui status laporan: ${error.message}`);
+    }
   }
 
-  function hapusLaporan(id) {
-    setLaporan(laporan.filter((item) => item.id !== id));
-    setPesan(`Laporan ${id} berhasil dihapus.`);
+  async function hapusLaporan(id) {
+    try {
+      await hapusLaporanApi(id);
+      setPesan(`Laporan ${id} berhasil dihapus.`);
+    } catch (error) {
+      setPesan(`Gagal menghapus laporan: ${error.message}`);
+    }
   }
 
-  function resetTabelLingkungan() {
-    setLaporan(laporan.filter((item) => item.jenisLaporan === 'Fasilitas' || item.detailFasilitas));
-    setFilterKategoriLingkungan('Semua');
-    setFilterStatusLingkungan('Semua');
-    setPesan('Seluruh isi tabel laporan lingkungan berhasil direset.');
+  async function resetTabelLingkungan() {
+    try {
+      await setLaporan(laporan.filter((item) => item.jenisLaporan === 'Fasilitas' || item.detailFasilitas));
+      setFilterKategoriLingkungan('Semua');
+      setFilterStatusLingkungan('Semua');
+      setPesan('Seluruh isi tabel laporan lingkungan berhasil direset.');
+    } catch (error) {
+      setPesan(`Gagal mereset laporan lingkungan: ${error.message}`);
+    }
   }
 
-  function resetTabelFasilitas() {
-    setLaporan(laporan.filter((item) => item.jenisLaporan !== 'Fasilitas' && !item.detailFasilitas));
-    setFilterFasilitas('Semua');
-    setFilterStatusFasilitas('Semua');
-    setPesan('Seluruh isi tabel laporan fasilitas berhasil direset.');
+  async function resetTabelFasilitas() {
+    try {
+      await setLaporan(laporan.filter((item) => item.jenisLaporan !== 'Fasilitas' && !item.detailFasilitas));
+      setFilterFasilitas('Semua');
+      setFilterStatusFasilitas('Semua');
+      setPesan('Seluruh isi tabel laporan fasilitas berhasil direset.');
+    } catch (error) {
+      setPesan(`Gagal mereset laporan fasilitas: ${error.message}`);
+    }
   }
 
   function tombolHapus(item) {
@@ -69,7 +86,7 @@ export default function Laporan({ laporan, setLaporan, fasilitas = [] }) {
     );
   }
 
-  function tambahLaporan(event) {
+  async function tambahLaporan(event) {
     event.preventDefault();
     const form = new FormData(event.target);
     const idBaru = form.get('id').trim();
@@ -122,10 +139,14 @@ export default function Laporan({ laporan, setLaporan, fasilitas = [] }) {
       ...(detailFasilitas ? { detailFasilitas } : {}),
     };
 
-    setLaporan([...laporan, laporanBaru]);
-    event.target.reset();
-    setPesan(`Laporan ${jenisForm.toLowerCase()} berhasil ditambahkan.`);
-    setFormTerbuka(false);
+    try {
+      await tambahLaporanApi(laporanBaru);
+      event.target.reset();
+      setPesan(`Laporan ${jenisForm.toLowerCase()} berhasil ditambahkan.`);
+      setFormTerbuka(false);
+    } catch (error) {
+      setPesan(`Gagal menyimpan laporan: ${error.message}`);
+    }
   }
 
   const semuaLaporanFasilitas = urutkanLaporanTerbaru(

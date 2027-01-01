@@ -1,6 +1,6 @@
 # Backend NucleoMonitor
 
-Backend memakai NestJS dengan pemisahan controller, service, dan model. Data laporan dan fasilitas disimpan di PostgreSQL melalui TypeORM.
+Backend memakai NestJS dengan pemisahan controller, service, dan model. Prisma ORM menyimpan laporan dan fasilitas di PostgreSQL.
 
 ## Menjalankan aplikasi
 
@@ -12,7 +12,7 @@ npm install
 npm run dev
 ```
 
-Salin `.env.example` menjadi `.env`, lalu isi `DB_PASSWORD` sesuai password role PostgreSQL lokalmu. Database `nucleomonitor` harus dibuat satu kali di pgAdmin. Saat backend pertama kali tersambung, TypeORM membuat tabel `laporan` dan `fasilitas` serta memasukkan data simulasi awal jika tabel masih kosong.
+`DATABASE_URL` ada di `.env` dan menunjuk ke database PostgreSQL `nucleomonitorUAS`. Pastikan database itu sudah ada di pgAdmin. Migration Prisma membuat tabel sesuai schema; data simulasi awal dimasukkan otomatis bila tabel laporan atau fasilitas masih kosong.
 
 Terminal frontend dari root proyek:
 
@@ -43,4 +43,4 @@ Frontend Vite meneruskan request `/api` ke NestJS pada `http://localhost:3000`.
 - `src/*/*.module.ts` mendaftarkan controller dan service NestJS.
 - `src/database/entities` memetakan model ke tabel PostgreSQL.
 
-`DB_SYNC=true` cocok untuk development lokal. Untuk deployment, gunakan migration dan matikan schema synchronization.
+Schema ada di `prisma/schema.prisma`; migration tersimpan di `prisma/migrations`. Untuk mengubah schema, edit model Prisma lalu jalankan `npm run prisma:migrate -- --name nama_perubahan`.

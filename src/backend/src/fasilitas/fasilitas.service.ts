@@ -1,8 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common'
-import { InjectRepository } from '@nestjs/typeorm'
-import { Repository } from 'typeorm'
 import { fasilitas as fasilitasAwal } from '../../../shared/data'
-import { FasilitasEntity } from '../database/entities/fasilitas.entity'
+import { PrismaService } from '../database/prisma.service'
 import { FasilitasModel } from '../models/fasilitas.model'
 import { LaporanService } from '../laporan/laporan.service'
 
@@ -10,17 +8,17 @@ import { LaporanService } from '../laporan/laporan.service'
 export class FasilitasService implements OnModuleInit {
   constructor(
     private readonly laporanService: LaporanService,
-    @InjectRepository(FasilitasEntity) private readonly fasilitasRepository: Repository<FasilitasEntity>,
+    private readonly prisma: PrismaService,
   ) {}
 
   async onModuleInit() {
-    if (await this.fasilitasRepository.count() === 0) {
-      await this.fasilitasRepository.save(fasilitasAwal.map((item) => this.fasilitasRepository.create(item)))
+    if (await this.prisma.fasilitas.count() === 0) {
+      await this.prisma.fasilitas.createMany({ data: fasilitasAwal })
     }
   }
 
   async findAll(): Promise<FasilitasModel[]> {
-    const fasilitasDasar = await this.fasilitasRepository.find()
+    const fasilitasDasar = await this.prisma.fasilitas.findMany({ orderBy: { id: 'asc' } })
     const laporanTerbaru = (await this.laporanService.getSemua())
       .filter((item) => item.status === 'Ditinjau' && item.detailFasilitas)
       .sort((a, b) => (b.tanggalISO ?? b.tanggal ?? '').localeCompare(a.tanggalISO ?? a.tanggal ?? ''))

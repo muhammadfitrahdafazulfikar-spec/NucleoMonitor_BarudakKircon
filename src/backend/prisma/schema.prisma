@@ -1,0 +1,26 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Laporan {
+  id   String @id(map: "PK_6ebe395e6b40b60caab17b31a5d") @db.VarChar(40)
+  data Json
+
+  @@map("laporan")
+}
+
+model Fasilitas {
+  id             String  @id(map: "PK_3a0b407aa9680dca8f38e337d58") @db.VarChar(40)
+  nama           String  @db.VarChar(150)
+  lokasi         String  @db.VarChar(150)
+  kapasitas      String  @db.VarChar(80)
+  status         String  @db.VarChar(50)
+  suhuPendingin  Float?
+
+  @@map("fasilitas")
+}

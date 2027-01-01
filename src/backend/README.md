@@ -34,6 +34,9 @@ Frontend Vite meneruskan request `/api` ke NestJS pada `http://localhost:3000`.
 | DELETE | `/api/laporan/:id` | Menghapus laporan |
 | GET | `/api/pemantauan` | Mengambil pengukuran lingkungan terbaru yang sudah ditinjau |
 | GET | `/api/fasilitas` | Mengambil fasilitas dengan pembaruan dari laporan yang sudah ditinjau |
+| POST | `/auth/register` | Membuat akun dengan hash password bcrypt |
+| POST | `/auth/login` | Memverifikasi akun dan menerbitkan JWT |
+| GET | `/auth/profile` | Route contoh yang dilindungi JWT guard |
 
 ## Struktur MVC
 
@@ -41,6 +44,13 @@ Frontend Vite meneruskan request `/api` ke NestJS pada `http://localhost:3000`.
 - `src/*/*.service.ts` menjalankan aturan bisnis dan membentuk data untuk halaman.
 - `src/models` memuat kontrak data laporan, pemantauan, dan fasilitas.
 - `src/*/*.module.ts` mendaftarkan controller dan service NestJS.
-- `src/database/entities` memetakan model ke tabel PostgreSQL.
+- `src/database/prisma.service.ts` menyediakan Prisma Client untuk PostgreSQL.
+- `src/auth` berisi auth controller/service, DTO, JWT strategy, dan guard.
 
 Schema ada di `prisma/schema.prisma`; migration tersimpan di `prisma/migrations`. Untuk mengubah schema, edit model Prisma lalu jalankan `npm run prisma:migrate -- --name nama_perubahan`.
+
+## Autentikasi JWT
+
+`POST /auth/register` menerima `{ "name": "Rama", "email": "rama@example.com", "password": "minimal-8-karakter" }`. `POST /auth/login` menerima email dan password yang sama, lalu mengembalikan `accessToken`. Password disimpan sebagai bcrypt hash dan tidak dikembalikan oleh API. Token berlaku satu hari.
+
+Untuk `GET /auth/profile`, kirim header `Authorization: Bearer <accessToken>`. Endpoint ini memakai `JwtAuthGuard` dan `JwtStrategy`. Endpoint laporan yang dipakai frontend saat ini belum diproteksi guard agar halaman yang belum memiliki form login tetap berjalan.

@@ -10,7 +10,7 @@ async function requestApi(url, options = {}) {
       },
     });
   } catch {
-    throw new Error('API mock tidak dapat dihubungi. Jalankan aplikasi dengan npm run dev.');
+    throw new Error('API NestJS tidak dapat dihubungi. Pastikan backend berjalan di port 3000.');
   }
 
   const hasil = await response.json();
@@ -45,4 +45,12 @@ export function ubahStatusLaporanApi(id, status) {
 
 export function hapusLaporanApi(id) {
   return requestApi(`/api/laporan/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export function ambilPemantauanApi() {
+  return requestApi('/api/pemantauan');
+}
+
+export function ambilFasilitasApi() {
+  return requestApi('/api/fasilitas');
 }

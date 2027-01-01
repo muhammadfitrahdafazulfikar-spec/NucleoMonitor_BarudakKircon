@@ -16,7 +16,7 @@ export class LaporanController {
   }
 
   @Post()
-  create(@Body() body: { id: string; kategori: string; [key: string]: unknown }) {
+  create(@Body() body: any) {
     return this.laporanService.create(body)
   }
 
